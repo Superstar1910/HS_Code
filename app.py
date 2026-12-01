@@ -607,7 +607,7 @@ def _safe_str(v: Any) -> str:
     try:
         if pd.isna(v):
             return ""
-    except (TypeError, ValueError):
+    except TypeError:
         pass
     return str(v)
 
@@ -1447,7 +1447,7 @@ def _process_bulk_upload(file_bytes: bytes, filename: str, file_id: tuple[str, s
             detail_parts.append(f"{unclassified_count} unclassified")
         if error_count:
             detail_parts.append(f"{error_count} error{'s' if error_count != 1 else ''}")
-        summary = f"Processed {nrows} {_row_word}"
+        summary = f"Processed {nrows} {'row' if nrows == 1 else 'rows'}"
         if detail_parts:
             summary += f" ({', '.join(detail_parts)})"
         # Pre-compute the CSV download bytes once at classification time.
