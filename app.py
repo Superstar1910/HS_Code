@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-st.set_page_config(page_title="HS & Shipment Pre-Check", layout="wide")
+st.set_page_config(page_title="HS & Shipment Pre-Check", page_icon="📦", layout="wide")
 
 def _make_word_re(*words: str) -> re.Pattern[str]:
     """Return a compiled whole-word alternation regex for the given keywords.
@@ -1502,8 +1502,17 @@ def _process_bulk_upload(file_bytes: bytes, filename: str, file_id: tuple[str, s
     # _bulk_file_id was already set at the top of this function.
 
 
-def _make_risk_chart(risk_df: pd.DataFrame) -> alt.Chart:
-    """Build a colour-coded bar chart from a risk-distribution DataFrame."""
+@st.cache_data
+def _make_risk_chart(green: int, amber: int, red: int) -> alt.Chart:
+    """Build a colour-coded bar chart from risk counts.
+
+    Cached by (green, amber, red) so the Altair spec is not rebuilt on every
+    Streamlit rerun when the underlying counts have not changed.  Integer
+    arguments are hashable and produce a stable cache key.
+    """
+    risk_df = pd.DataFrame(
+        {"Risk": [RISK_GREEN, RISK_AMBER, RISK_RED], "Count": [green, amber, red]}
+    )
     return (
         alt.Chart(risk_df)
         .mark_bar()
@@ -1530,15 +1539,6 @@ def _make_risk_chart(risk_df: pd.DataFrame) -> alt.Chart:
         )
         .properties(height=320)
     )
-
-
-@st.cache_data
-def _make_demo_risk_chart() -> alt.Chart:
-    """Return the fixed demo risk chart; cached to avoid rebuilding on every rerun."""
-    risk_df = pd.DataFrame(
-        {"Risk": [RISK_GREEN, RISK_AMBER, RISK_RED], "Count": [9710, 2140, 600]}
-    )
-    return _make_risk_chart(risk_df)
 
 
 # Initialise session state keys once so all pages can rely on them existing.
@@ -1594,15 +1594,13 @@ if page == "Dashboard":
 
     if session_items:
         st.subheader("Session Risk Distribution")
-        risk_df = pd.DataFrame(
-            {"Risk": [RISK_GREEN, RISK_AMBER, RISK_RED],
-             "Count": [risk_counts[RISK_GREEN], risk_counts[RISK_AMBER], risk_counts[RISK_RED]]},
+        _risk_chart = _make_risk_chart(
+            risk_counts[RISK_GREEN], risk_counts[RISK_AMBER], risk_counts[RISK_RED]
         )
-        _risk_chart = _make_risk_chart(risk_df)
     else:
         st.subheader("Session Risk Distribution (Demo)")
         st.info("No classifications yet this session. The chart below shows illustrative demo data.")
-        _risk_chart = _make_demo_risk_chart()
+        _risk_chart = _make_risk_chart(9710, 2140, 600)
     # Altair gives each bar the semantically correct risk colour instead of the
     # default Streamlit palette, which renders all bars identically and gives
     # no visual risk signal.  altair is listed as an explicit dependency in
@@ -1640,7 +1638,8 @@ elif page == "Classify":
                 orig_clean = origin.strip().upper()
                 ts = datetime.now().isoformat(timespec="microseconds")
                 try:
-                    result = classify_product(desc_clean, mat_clean, orig_clean, category, value)
+                    with st.spinner("Classifying…"):
+                        result = classify_product(desc_clean, mat_clean, orig_clean, category, value)
                 except Exception as exc:
                     st.session_state["last_result"] = None
                     st.session_state["audit_log"].append({
