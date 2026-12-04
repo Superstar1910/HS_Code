@@ -357,12 +357,12 @@ def _parse_value(raw: Any) -> tuple[float, str]:
         if not s:
             return 0.0, " Warning: declared value was missing; defaulted to £0 for risk assessment."
         # U+002D (ASCII hyphen-minus) is the common case; also catch U+2212
-        # (Unicode MINUS SIGN) and U+2013 (EN DASH), both used by some ERP and
-        # spreadsheet exports for negative currency values.  Without these,
-        # "−1250" or "–1250" would fall through to float() which raises ValueError,
-        # producing the generic "could not be parsed" warning rather than the
-        # more informative "negative value" warning.
-        if s[:1] in ('-', '−', '–'):
+        # (Unicode MINUS SIGN), U+2013 (EN DASH), and U+2014 (EM DASH), all used
+        # by some ERP and spreadsheet exports for negative currency values.  Without
+        # these, "−1250", "–1250", or "—1250" would fall through to float() which
+        # raises ValueError, producing the generic "could not be parsed" warning
+        # rather than the more informative "negative value" warning.
+        if s[:1] in ('-', '−', '–', '—'):
             return 0.0, " Warning: declared value was negative; defaulted to £0 for risk assessment."
         # Strip a leading '+' before any structural checks: some ERP systems export
         # positive values with an explicit '+' sign (e.g. "+1,250,000", "+1.250.000",
@@ -376,13 +376,13 @@ def _parse_value(raw: Any) -> tuple[float, str]:
         if not s:
             return 0.0, " Warning: declared value was missing; defaulted to £0 for risk assessment."
         # Re-check for a negative sign after stripping the leading '+': a value
-        # like '+−250' (ERP '+' prefix followed by Unicode minus U+2212) or '+–250'
-        # (en dash U+2013) would pass the first negative check above (s[:1] == '+')
-        # and reveal the Unicode sign only after lstrip.  float() raises ValueError
-        # on Unicode minus and en dash, so without this re-check the error path
-        # would return "could not be parsed" instead of the more informative
-        # "negative value" warning.
-        if s[:1] in ('-', '−', '–'):
+        # like '+−250' (ERP '+' prefix followed by Unicode minus U+2212), '+–250'
+        # (en dash U+2013), or '+—250' (em dash U+2014) would pass the first
+        # negative check above (s[:1] == '+') and reveal the Unicode sign only after
+        # lstrip.  float() raises ValueError on these characters, so without this
+        # re-check the error path would return "could not be parsed" instead of the
+        # more informative "negative value" warning.
+        if s[:1] in ('-', '−', '–', '—'):
             return 0.0, " Warning: declared value was negative; defaulted to £0 for risk assessment."
         # Detect European decimal format: comma followed by 1–2 digits at end,
         # with exactly one comma (e.g. "1.250,00" → "1250.00"). The single-comma
@@ -607,7 +607,7 @@ def _safe_str(v: Any) -> str:
     try:
         if pd.isna(v):
             return ""
-    except TypeError:
+    except (TypeError, ValueError):
         pass
     return str(v)
 
