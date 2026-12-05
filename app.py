@@ -1502,13 +1502,15 @@ def _process_bulk_upload(file_bytes: bytes, filename: str, file_id: tuple[str, s
     # _bulk_file_id was already set at the top of this function.
 
 
-@st.cache_data
+@functools.lru_cache(maxsize=256)
 def _make_risk_chart(green: int, amber: int, red: int) -> alt.Chart:
     """Build a colour-coded bar chart from risk counts.
 
     Cached by (green, amber, red) so the Altair spec is not rebuilt on every
     Streamlit rerun when the underlying counts have not changed.  Integer
-    arguments are hashable and produce a stable cache key.
+    arguments are hashable and produce a stable cache key.  lru_cache avoids
+    the pickle serialisation overhead that st.cache_data would incur on every
+    cache hit for a complex Altair Chart object.
     """
     risk_df = pd.DataFrame(
         {"Risk": [RISK_GREEN, RISK_AMBER, RISK_RED], "Count": [green, amber, red]}
