@@ -216,10 +216,11 @@ _SCARF_RE = re.compile(r'\b(?:scarf|scarfs|scarves|shawl|shawls)\b')
 # Engineering/woodworking "scarf": a scarf joint / scarf weld / scarf plane is a
 # structural splice, not a textile.  These would otherwise route "scarf joint
 # cutters" to HS 621490 (textile scarves, 12% duty) with 0.72 confidence.
-# Garment-construction "shawl": shawl collar / shawl lapel / shawl neckline are
-# structural garment design elements (a folded lapel style), not textile shawls.
-# Without this guard a "silk shawl collar blazer" would be misclassified as a
-# silk scarf (HS 621410, 8% duty) instead of remaining UNCLASSIFIED for review.
+# Garment-construction "shawl"/"scarf": shawl/scarf collar, lapel, neckline, and
+# neck are structural garment design elements (a draped or folded collar style),
+# not textile shawls or scarves.  Without this guard a "silk shawl collar blazer"
+# or "scarf collar blazer" would be misclassified as a silk/non-silk scarf
+# (HS 621410/621490, 8-12% duty) instead of remaining UNCLASSIFIED for review.
 _SCARF_TECHNICAL_RE = re.compile(
     # _SCARF_RE matches scarf|scarfs|scarves, so the technical guard must
     # cover all three forms.  The original scarfs? missed "scarves", leaving
@@ -246,7 +247,7 @@ _SCARF_TECHNICAL_RE = re.compile(
     # would incorrectly route it to UNCLASSIFIED instead of a textile code.
     r'\b(?:scarf|scarfs|scarves)[-\s]+(?:joint|joints|jointing|weld|welds|cut|cuts|cutter|cutters|plane|planes|router|routers|bit|bits)\b'
     r'|\b(?:joint|joints|jointing|weld|welds|cut|cuts|cutter|cutters|plane|planes|router|routers|bit|bits)[-\s]+(?:scarf|scarfs|scarves)\b'
-    r'|\bshawl[-\s]+(?:collar|lapel|neckline|neck)\b'
+    r'|\b(?:scarf|scarfs|scarves|shawl|shawls)[-\s]+(?:collar|lapel|neckline|neck)\b'
 )
 # "Scarf ring" / "scarfs ring" / "scarves ring" / "shawl ring" / "shawls ring" names
 # a fashion clasp or holder worn to secure or style a scarf or shawl — it is a
