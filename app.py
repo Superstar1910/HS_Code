@@ -1964,6 +1964,9 @@ elif page == "Audit Trail":
         except Exception as _csv_exc:
             st.error(f"Could not generate audit log download: {type(_csv_exc).__name__}: {_csv_exc}")
             _audit_csv_bytes = None
+            # Cache the failure so subsequent reruns with the same log state skip
+            # the generation attempt rather than re-raising and re-displaying the error.
+            st.session_state["_audit_csv_cache"] = (_audit_cache_key, None)
         else:
             st.session_state["_audit_csv_cache"] = (_audit_cache_key, _audit_csv_bytes)
     else:
