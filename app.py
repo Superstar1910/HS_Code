@@ -1302,10 +1302,19 @@ def _process_bulk_upload(file_bytes: bytes, filename: str, file_id: tuple[str, s
             low_memory=False,
         )
         df.columns = df.columns.str.strip().str.lower()
-        # Drop duplicate column names that arise when two CSV headers normalise to
-        # the same lowercase string (e.g. "Description" and "DESCRIPTION").  Pandas
-        # silently keeps both; downstream column selection and .to_dict("records")
-        # would then return or discard the wrong copy without any warning.
+        # Warn if duplicate column names are present (e.g. "Description" and
+        # "DESCRIPTION" normalise to the same string).  Pandas would silently keep
+        # both; downstream column selection and .to_dict("records") would then
+        # return or discard the wrong copy without any indication.  Warn first so
+        # the user can fix the file, then drop the duplicates to continue.
+        _dup_cols = df.columns[df.columns.duplicated(keep=False)].unique().tolist()
+        if _dup_cols:
+            _dup_list = ", ".join(repr(c) for c in sorted(_dup_cols))
+            st.session_state["_bulk_messages"].append(("warning", (
+                f"Duplicate column name(s) in CSV header (after lowercasing): {_dup_list}. "
+                "Keeping the first occurrence of each — later columns with the same name are discarded. "
+                "Re-save the file with unique column headers to avoid classification errors."
+            )))
         df = df.loc[:, ~df.columns.duplicated(keep="first")]
         # Warn if any cell in the required text columns contains U+FFFD (the Unicode
         # replacement character), which indicates bytes that could not be decoded.
@@ -1560,6 +1569,9 @@ st.session_state.setdefault("_review_edit_version", 0)
 # state key per unique log length and was never evicted, leaking memory on busy
 # sessions.
 st.session_state.setdefault("_audit_csv_cache", None)
+# Tracks whether the "Clear Queue" confirmation UI is currently showing.
+# Using a flag rather than a modal so navigation away acts as an implicit cancel.
+st.session_state.setdefault("_confirm_clear_queue", False)
 if "seed_logs" not in st.session_state:
     _yesterday = (datetime.now() - timedelta(days=1)).strftime("%Y-%m-%d")
     st.session_state["seed_logs"] = [
@@ -1912,17 +1924,31 @@ elif page == "Review Queue":
                 "⚠️",
             )
 
-        if st.button("🗑️ Clear Queue", help="Remove all items from the review queue. This cannot be undone."):
-            cleared_count = len(st.session_state["review_items"])
-            st.session_state["review_items"].clear()
-            st.session_state["review_keys"].clear()
-            st.session_state["_review_edit_version"] += 1
-            ts = datetime.now().isoformat(timespec="microseconds")
-            st.session_state["audit_log"].append({
-                "Timestamp": ts,
-                "Event": f"Review Queue cleared: {cleared_count} item(s) removed.",
-            })
-            st.toast(f"Queue cleared — {cleared_count} item(s) removed.", icon="🗑️")
+        # Two-click confirmation prevents accidental queue destruction.
+        if st.session_state["_confirm_clear_queue"]:
+            st.warning(
+                "This will permanently remove all items from the queue. "
+                "Click **Confirm** to proceed, or **Cancel** to keep the current queue."
+            )
+            _ccol1, _ccol2 = st.columns(2)
+            if _ccol1.button("Confirm — clear queue", type="primary"):
+                cleared_count = len(st.session_state["review_items"])
+                st.session_state["review_items"].clear()
+                st.session_state["review_keys"].clear()
+                st.session_state["_confirm_clear_queue"] = False
+                st.session_state["_review_edit_version"] += 1
+                ts = datetime.now().isoformat(timespec="microseconds")
+                st.session_state["audit_log"].append({
+                    "Timestamp": ts,
+                    "Event": f"Review Queue cleared: {cleared_count} item(s) removed.",
+                })
+                st.toast(f"Queue cleared — {cleared_count} item(s) removed.", icon="🗑️")
+                st.rerun()
+            if _ccol2.button("Cancel"):
+                st.session_state["_confirm_clear_queue"] = False
+                st.rerun()
+        elif st.button("🗑️ Clear Queue", help="Remove all items from the review queue. This cannot be undone."):
+            st.session_state["_confirm_clear_queue"] = True
             st.rerun()
     else:
         st.info("No items in the review queue. Classify a product first or use Bulk Upload.")
