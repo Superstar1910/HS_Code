@@ -1117,12 +1117,17 @@ def _classify_product_cached(desc: str, material_lower: str, category_lower: str
         })
 
 
+def _confidence_pct(conf) -> int:
+    """Return confidence as a clamped integer 0–100, e.g. 94 for 0.94."""
+    try:
+        return min(100, max(0, round(float(conf) * 100)))
+    except (TypeError, ValueError, OverflowError):
+        return 0
+
+
 def _format_confidence(conf) -> str:
     """Return confidence as a clamped percentage string, e.g. '94%'."""
-    try:
-        return f"{min(100, max(0, round(float(conf) * 100)))}%"
-    except (TypeError, ValueError, OverflowError):
-        return "0%"
+    return f"{_confidence_pct(conf)}%"
 
 
 def classify_row(row: pd.Series) -> pd.Series:
@@ -1215,7 +1220,7 @@ def _add_to_review_queue(result: dict[str, Any]) -> None:
             # renders consistently regardless of how the raw value was supplied.
             "Value (£)": safe_val,
             "Suggested Code": uk_code,
-            "Confidence": _format_confidence(result.get("confidence", 0.0)),
+            "Confidence": _confidence_pct(result.get("confidence", 0.0)),
             "Explanation": _safe_str(result.get("explanation", "")),
             # Use `or` rather than dict.get default so an explicit None value
             # (e.g. a programmatic caller that omits or nulls the risk field)
@@ -1856,6 +1861,11 @@ elif page == "Review Queue":
                     "Value (£)",
                     format="£%.2f",
                     help="Declared customs value used for classification and risk assessment.",
+                ),
+                "Confidence": st.column_config.NumberColumn(
+                    "Confidence",
+                    format="%.0f%%",
+                    help="Classification confidence score (0–100%).",
                 ),
                 "Status": st.column_config.SelectboxColumn(
                     "Status",
