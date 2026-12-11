@@ -1392,6 +1392,7 @@ def _process_bulk_upload(file_bytes: bytes, filename: str, file_id: tuple[str, s
         st.session_state["_bulk_messages"].append(("warning", f"The following columns from your CSV will be replaced by classification results: {', '.join(overlapping)}"))
     # Drop any pre-existing result columns to avoid duplicate columns after concat.
     input_df = df.drop(columns=overlapping).reset_index(drop=True)
+    del df
     try:
         n = len(input_df)
         # chunk_size drives both progress granularity (~100 updates max) and the
@@ -1436,7 +1437,7 @@ def _process_bulk_upload(file_bytes: bytes, filename: str, file_id: tuple[str, s
         classified = pd.concat(_chunks, ignore_index=True)
         del _chunks
         result_df = pd.concat([input_df, classified], axis=1)
-        del classified
+        del input_df, classified
     except Exception as e:
         st.session_state["_bulk_messages"].append(("error", f"Classification failed: {type(e).__name__}: {e}"))
         return
