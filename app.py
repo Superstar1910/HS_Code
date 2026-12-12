@@ -1578,6 +1578,9 @@ st.session_state.setdefault("_audit_csv_cache", None)
 # Tracks whether the "Clear Queue" confirmation UI is currently showing.
 # Using a flag rather than a modal so navigation away acts as an implicit cancel.
 st.session_state.setdefault("_confirm_clear_queue", False)
+# Tracks the page seen on the previous render to detect navigation events.
+# Used to cancel the Clear Queue confirmation when the user leaves the page.
+st.session_state.setdefault("_last_page", None)
 if "seed_logs" not in st.session_state:
     _yesterday = (datetime.now() - timedelta(days=1)).strftime("%Y-%m-%d")
     st.session_state["seed_logs"] = [
@@ -1588,6 +1591,14 @@ if "seed_logs" not in st.session_state:
 
 st.sidebar.title("HS & Shipment Pre-Check")
 page = st.sidebar.radio("Navigate", ["Dashboard", "Classify", "Bulk Upload", "Review Queue", "Audit Trail"])
+
+# Reset the Clear Queue confirmation whenever the user navigates to a different page.
+# Without this, clicking "🗑️ Clear Queue" and then navigating away would leave the
+# confirmation flag set, so returning to Review Queue would immediately show "Are you
+# sure?" even though the user never re-clicked the button.
+if st.session_state["_last_page"] != page:
+    st.session_state["_confirm_clear_queue"] = False
+    st.session_state["_last_page"] = page
 
 if page == "Dashboard":
     st.title("HS & Shipment Pre-Check Dashboard")
@@ -2008,6 +2019,11 @@ elif page == "Audit Trail":
             st.session_state["_audit_csv_cache"] = (_audit_cache_key, _audit_csv_bytes)
     else:
         _audit_csv_bytes = _cached_audit[1]
+        if _audit_csv_bytes is None:
+            # A previous render already showed st.error; use st.warning on subsequent
+            # reruns so the user knows the download is unavailable without seeing a
+            # repeated error that implies a new failure on each interaction.
+            st.warning("Audit log download is unavailable — an error occurred during CSV generation. Reload the page to retry.")
     if _audit_csv_bytes is not None:
         st.download_button(
             "Download Audit Log CSV",
