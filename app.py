@@ -1206,15 +1206,16 @@ def _add_to_review_queue(result: dict[str, Any]) -> None:
     # distinguishes values by whether they meet HIGH_VALUE_THRESHOLD, so two
     # sub-threshold prices for the same product produce the same classification
     # and should map to the same dedup key.
+    _desc_str = _safe_str(result.get("description", ""))
     key = (
-        _safe_str(result.get("description", "")).strip().lower(),
+        _desc_str.strip().lower(),
         safe_val >= HIGH_VALUE_THRESHOLD,
         uk_code,
     )
     if key not in st.session_state["review_keys"]:
         st.session_state["review_keys"].add(key)
         st.session_state["review_items"].append({
-            "Product": _safe_str(result.get("description", "")),
+            "Product": _desc_str,
             "Material": _safe_str(result.get("material", "")),
             # Store the normalised float so the column sorts numerically and
             # renders consistently regardless of how the raw value was supplied.
@@ -2031,3 +2032,4 @@ elif page == "Audit Trail":
             file_name="audit_log.csv",
             mime="text/csv",
         )
+
