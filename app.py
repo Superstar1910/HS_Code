@@ -1991,7 +1991,7 @@ elif page == "Audit Trail":
     if all_logs:
         logs = (
             pd.DataFrame(all_logs)
-            .sort_values("Timestamp")
+            .sort_values("Timestamp", kind="stable")
             .reset_index(drop=True)
         )
     else:
