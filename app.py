@@ -17,6 +17,17 @@ import streamlit as st
 
 st.set_page_config(page_title="HS & Shipment Pre-Check", page_icon="📦", layout="wide")
 
+# Streamlit deprecated use_container_width in favour of width="stretch" (removal
+# announced for after 2025-12-31).  Pick whichever the installed version supports
+# so requirements.txt's streamlit>=1.32 floor keeps working.
+import inspect as _inspect
+_STRETCH: dict[str, Any] = (
+    {"width": "stretch"}
+    if "width" in _inspect.signature(st.dataframe).parameters
+    else {"use_container_width": True}
+)
+
+
 def _make_word_re(*words: str) -> re.Pattern[str]:
     """Return a compiled whole-word alternation regex for the given keywords.
 
@@ -1637,7 +1648,7 @@ if page == "Dashboard":
     # default Streamlit palette, which renders all bars identically and gives
     # no visual risk signal.  altair is listed as an explicit dependency in
     # requirements.txt (Streamlit made it optional from v1.31 onward).
-    st.altair_chart(_risk_chart, use_container_width=True)
+    st.altair_chart(_risk_chart, **_STRETCH)
 
 elif page == "Classify":
     st.title("Classify Product")
@@ -1829,7 +1840,7 @@ elif page == "Bulk Upload":
             st.warning(bulk["summary"])
         else:
             st.success(bulk["summary"])
-        st.dataframe(result_df, use_container_width=True)
+        st.dataframe(result_df, **_STRETCH)
         # Use pre-computed bytes stored at classification time to avoid an
         # O(n) to_csv().encode() call on every Streamlit rerun.
         _orig_stem = bulk["filename"].rsplit(".", 1)[0] or bulk["filename"]
@@ -1889,7 +1900,7 @@ elif page == "Review Queue":
             disabled=["Product", "Material", "Value (£)", "Suggested Code", "Confidence", "Risk", "Explanation"],
             num_rows="fixed",
             hide_index=True,
-            use_container_width=True,
+            **_STRETCH,
             key=f"review_queue_editor_{st.session_state['_review_edit_version']}",
         )
 
@@ -1996,7 +2007,7 @@ elif page == "Audit Trail":
         )
     else:
         logs = pd.DataFrame(columns=["Timestamp", "Event"])
-    st.dataframe(logs, use_container_width=True)
+    st.dataframe(logs, **_STRETCH)
     # Cache the CSV bytes so the expensive to_csv().encode() call is not
     # repeated on every Streamlit rerun.  The cache key is (count, last_timestamp)
     # rather than count alone: the timestamp component means a future "clear audit
